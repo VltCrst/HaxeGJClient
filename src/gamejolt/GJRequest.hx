@@ -274,11 +274,10 @@ class GJRequest
 				params.push({name: "user_token", value: GJApi.userToken});
 			case USER_FETCH(userOrIDList):
 				command = "users";
-				if (userOrIDList != [])
-					params.push({
-						name: userOrIDList.exists(userOrID -> Std.parseInt(userOrID) == null) ? "username" : "user_id",
-						value: userOrIDList.join(",").urlEncode()
-					});
+				final letters:Array<String> = "QWERTYUIOPASDFGHJKLZXCVBNM_-".split("");
+				var name:String = (letters.exists(letter -> userOrIDList.contains(letter.toUpperCase())
+					|| userOrIDList.contains(letter.toLowerCase()))) ? "username" : "user_id";
+				params.push({name: name, value: (name == 'username' ? userOrIDList : userOrIDList.replace(",", "%2C"))});
 
 			// SESSION //
 
