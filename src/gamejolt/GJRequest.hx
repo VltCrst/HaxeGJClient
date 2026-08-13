@@ -2,6 +2,7 @@ package gamejolt;
 
 import gamejolt.formats.*;
 import gamejolt.types.*;
+import haxe.Http;
 import openfl.events.*;
 
 using Lambda;
@@ -11,6 +12,7 @@ using StringTools;
  * The general GameJolt class you can be able to make calls to its API from.
  * @see For more info about how to formulate calls correctly: https://github.com/GamerPablito/HaxeGJClient
  */
+@:access(gamejolt.GJApi)
 class GJRequest
 {
 	/**
@@ -62,7 +64,7 @@ class GJRequest
 		call = Call;
 
 	function get_url():String
-		return signature('https://api.gamejolt.com/api/game/v1_2${parseType(call)}');
+		return signature('https://api.gamejolt.com/api/game/v1_2${GJRequest.parseType(call)}');
 
 	function set_call(value:RequestType):RequestType
 	{
@@ -75,44 +77,71 @@ class GJRequest
 	 * Sends the current `call` to the GameJolt API to return a `Response` from it, if `executing == false`.
 	 * @return A `Future` instance that returns a `Response` from the GameJolt API while saving it in `lastResponse`.
 	 */
-	public function send()
+	public function send(loader:Bool = true)
 	{
 		if (executing)
 			return;
 		executing = true;
 
-		var loader = new openfl.net.URLLoader();
-		loader.addEventListener(Event.COMPLETE, (complete) ->
+		if (loader)
 		{
-			lastResponse = formatImages(cast haxe.Json.parse(loader.data).response);
-			if (lastResponse.message != null)
-				if (onError != null)
-					onError('Response Error: ${lastResponse.message}');
-				else if (onComplete != null)
-					onComplete(lastResponse);
+			var loader = new openfl.net.URLLoader();
+			loader.addEventListener(Event.COMPLETE, (complete) ->
+			{
+				lastResponse = GJRequest.formatImages(cast haxe.Json.parse(loader.data).response);
+				if (lastResponse.message != null)
+					if (onError != null)
+						onError('Response Error: ${lastResponse.message}');
+					else if (onComplete != null)
+						onComplete(lastResponse);
 
-			executing = false;
-		});
-		loader.addEventListener(ProgressEvent.PROGRESS, progress ->
+				executing = false;
+			});
+			loader.addEventListener(ProgressEvent.PROGRESS, progress ->
+			{
+				if (onProgress != null)
+					onProgress(progress.bytesLoaded, progress.bytesTotal);
+			});
+			loader.addEventListener(IOErrorEvent.IO_ERROR, (ioError) ->
+			{
+				lastResponse = {success: false, message: 'IO Error: ${ioError.text}'}
+				if (onError != null)
+					onError(lastResponse.message);
+				executing = false;
+			});
+			loader.addEventListener(SecurityErrorEvent.SECURITY_ERROR, securityError ->
+			{
+				lastResponse = {success: false, message: 'Security Error: ${securityError.text}'}
+				if (onError != null)
+					onError(lastResponse.message);
+				executing = false;
+			});
+			loader.load(new openfl.net.URLRequest(url));
+		}
+		else
 		{
-			if (onProgress != null)
-				onProgress(progress.bytesLoaded, progress.bytesTotal);
-		});
-		loader.addEventListener(IOErrorEvent.IO_ERROR, (ioError) ->
-		{
-			lastResponse = {success: false, message: 'IO Error: ${ioError.text}'}
-			if (onError != null)
-				onError(lastResponse.message);
-			executing = false;
-		});
-		loader.addEventListener(SecurityErrorEvent.SECURITY_ERROR, securityError ->
-		{
-			lastResponse = {success: false, message: 'Security Error: ${securityError.text}'}
-			if (onError != null)
-				onError(lastResponse.message);
-			executing = false;
-		});
-		loader.load(new openfl.net.URLRequest(url));
+			var http:Http = new Http(url);
+			http.onData = function(data:String)
+			{
+				lastResponse = formatImages(cast haxe.Json.parse(data).response);
+				if (lastResponse.message != null)
+				{
+					if (onError != null)
+						onError('Response Error: ${lastResponse.message}');
+					else if (onComplete != null)
+						onComplete(lastResponse);
+				}
+				executing = false;
+			};
+			http.onError = function(msg:String)
+			{
+				lastResponse = {success: false, message: 'Request Error: ${msg}'};
+				if (onError != null)
+					onError(msg);
+				executing = false;
+			}
+			http.request(false);
+		}
 	}
 
 	/**
@@ -120,7 +149,7 @@ class GJRequest
 	 * @param oldRes The `Response` to be modified.
 	 * @return A new `Response` with every Image URL modified for a better resolution when requested.
 	 */
-	function formatImages(res:Response):Response
+	static function formatImages(res:Response):Response
 	{
 		if (res.users != null)
 			res.users.iter(u -> u.avatar_url = '${u.avatar_url.substring(0, 32)}1000${u.avatar_url.substr(34)}'.replace(".jpg", ".png")
@@ -149,7 +178,7 @@ class GJRequest
 			});
 
 		if (res.responses != null)
-			res.responses.iter(res2 -> res2 = formatImages(res2));
+			res.responses.iter(res2 -> res2 = GJRequest.formatImages(res2));
 
 		return res;
 	}
@@ -160,7 +189,7 @@ class GJRequest
 	 * @param signed Whether to sign this conversion or not.
 	 * @return The new URL piece.
 	 */
-	function parseType(request:RequestType, signed:Bool = false):String
+	static function parseType(request:RequestType, signed:Bool = false):String
 	{
 		var command:String = "";
 		var action:String = "";
@@ -168,9 +197,7 @@ class GJRequest
 
 		switch (request)
 		{
-			// DATA //
-
-			case DataFetch(key, fromUser):
+			case DATA_FETCH(key, fromUser):
 				command = "data-store";
 				params.push({name: "key", value: key.urlEncode()});
 				if (fromUser)
@@ -178,7 +205,7 @@ class GJRequest
 					params.push({name: "username", value: GJApi.userName});
 					params.push({name: "user_token", value: GJApi.userToken});
 				}
-			case DataGetKeys(fromUser, pattern):
+			case DATA_GETKEYS(fromUser, pattern):
 				command = "data-store";
 				action = "get-keys";
 				if (pattern != null && pattern != "")
@@ -188,7 +215,7 @@ class GJRequest
 					params.push({name: "username", value: GJApi.userName});
 					params.push({name: "user_token", value: GJApi.userToken});
 				}
-			case DataRemove(key, fromUser):
+			case DATA_REMOVE(key, fromUser):
 				command = "data-store";
 				action = "remove";
 				params.push({name: "key", value: key.urlEncode()});
@@ -197,7 +224,7 @@ class GJRequest
 					params.push({name: "username", value: GJApi.userName});
 					params.push({name: "user_token", value: GJApi.userToken});
 				}
-			case DataSet(key, data, toUser):
+			case DATA_SET(key, data, toUser):
 				command = "data-store";
 				action = "set";
 				params.push({name: "key", value: key.urlEncode()});
@@ -207,7 +234,7 @@ class GJRequest
 					params.push({name: "username", value: GJApi.userName});
 					params.push({name: "user_token", value: GJApi.userToken});
 				}
-			case DataUpdate(key, operation, toUser):
+			case DATA_UPDATE(key, operation, toUser):
 				command = "data-store";
 				action = "update";
 				params.push({name: "key", value: key.urlEncode()});
@@ -240,12 +267,12 @@ class GJRequest
 
 			// USER //
 
-			case UserAuth:
+			case USER_AUTH:
 				command = "users";
 				action = "auth";
 				params.push({name: "username", value: GJApi.userName});
 				params.push({name: "user_token", value: GJApi.userToken});
-			case UserFetch(userOrIDList):
+			case USER_FETCH(userOrIDList):
 				command = "users";
 				if (userOrIDList != [])
 					params.push({
@@ -255,23 +282,23 @@ class GJRequest
 
 			// SESSION //
 
-			case SessionOpen:
+			case SESSION_OPEN:
 				command = "sessions";
 				action = "open";
 				params.push({name: "username", value: GJApi.userName});
 				params.push({name: "user_token", value: GJApi.userToken});
-			case SessionPing(active):
+			case SESSION_PING(active):
 				command = "sessions";
 				action = "ping";
 				params.push({name: "status", value: active ? "active" : "idle"});
 				params.push({name: "username", value: GJApi.userName});
 				params.push({name: "user_token", value: GJApi.userToken});
-			case SessionCheck:
+			case SESSION_CHECK:
 				command = "sessions";
 				action = "check";
 				params.push({name: "username", value: GJApi.userName});
 				params.push({name: "user_token", value: GJApi.userToken});
-			case SessionClose:
+			case SESSION_CLOSE:
 				command = "sessions";
 				action = "close";
 				params.push({name: "username", value: GJApi.userName});
@@ -279,7 +306,7 @@ class GJRequest
 
 			// SCORES //
 
-			case ScoresAdd(score, sort, extra_data, table_id):
+			case SCORES_ADD(score, sort, extra_data, table_id):
 				command = "scores";
 				action = "add";
 				params.push({name: "score", value: score});
@@ -295,13 +322,13 @@ class GJRequest
 				}
 				else
 					params.push({name: "guest", value: GJApi.userName});
-			case ScoresGetRank(sort, table_id):
+			case SCORES_GETRANK(sort, table_id):
 				command = "scores";
 				action = "get-rank";
 				params.push({name: "sort", value: '$sort'});
 				if (table_id != null)
 					params.push({name: "table_id", value: '$table_id'});
-			case ScoresFetch(fromUser, table_id, limit, betterThan):
+			case SCORES_FETCH(fromUser, table_id, limit, betterThan):
 				command = "scores";
 				if (table_id != null)
 					params.push({name: "table_id", value: '$table_id'});
@@ -319,13 +346,13 @@ class GJRequest
 					else
 						params.push({name: "guest", value: GJApi.userName});
 				}
-			case ScoresTables:
+			case SCORES_TABLES:
 				command = "scores";
 				action = "tables";
 
 			// TROPHIES //
 
-			case TrophiesFetch(achieved, trophy_id):
+			case TROPHIES_FETCH(achieved, trophy_id):
 				command = "trophies";
 				if (achieved != null)
 					params.push({name: "achieved", value: '$achieved'});
@@ -333,13 +360,13 @@ class GJRequest
 					params.push({name: "trophy_id", value: '$trophy_id'});
 				params.push({name: "username", value: GJApi.userName});
 				params.push({name: "user_token", value: GJApi.userToken});
-			case TrophiesAdd(trophy_id):
+			case TROPHIES_ADD(trophy_id):
 				command = "trophies";
 				action = "add-achieved";
 				params.push({name: "trophy_id", value: '$trophy_id'});
 				params.push({name: "username", value: GJApi.userName});
 				params.push({name: "user_token", value: GJApi.userToken});
-			case TrophiesRemove(trophy_id):
+			case TROPHIES_REMOVE(trophy_id):
 				command = "trophies";
 				action = "remove-achieved";
 				params.push({name: "trophy_id", value: '$trophy_id'});
@@ -348,21 +375,21 @@ class GJRequest
 
 			// OTHERS //
 
-			case Batch(parallel, breakOnError, requests):
+			case BATCH(parallel, breakOnError, requests):
 				command = "batch";
 				params.push({name: "parallel", value: '$parallel'});
 				params.push({name: "break_on_error", value: '$breakOnError'});
 				for (req in requests)
 					params.push({name: "requests[]", value: parseType(req, true)});
-			case Friends:
+			case FRIENDS:
 				command = "friends";
 				params.push({name: "username", value: GJApi.userName});
 				params.push({name: "user_token", value: GJApi.userToken});
-			case Time:
+			case TIME:
 				command = "time";
 		}
 
-		var urlSection:String = '/$command${action != "" ? '/$action' : ""}?game_id=${GJApi.gameID}${[for (p in params) '&${p.name}=${p.value}'].join("")}';
+		var urlSection:String = '/$command${action != "" ? '/$action' : ""}?game_id=${haxe.Unserializer.run(GJApi.gameID)}${[for (p in params) '&${p.name}=${p.value}'].join("")}';
 		if (signed)
 			urlSection = signature(urlSection).urlEncode();
 
@@ -374,9 +401,9 @@ class GJRequest
 	 * @param daUrl The old URL piece.
 	 * @return The new URL piece.
 	 */
-	function signature(daUrl:String):String
+	static function signature(daUrl:String):String
 	{
-		var urlToEncode:String = daUrl + GJApi.gameKey;
+		var urlToEncode:String = daUrl + haxe.Unserializer.run(GJApi.gameKey);
 		return '$daUrl&signature=${GJApi.usingMd5 ? haxe.crypto.Md5.encode(urlToEncode) : haxe.crypto.Sha1.encode(urlToEncode)}';
 	}
 }

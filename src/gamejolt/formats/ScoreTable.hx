@@ -8,7 +8,8 @@ package gamejolt.formats;
  * @param description The description of the Score Table.
  * @param primary Whether if this is the Primary Score Table in your game (1) or not (0).
  */
-typedef ScoreTable = {
+typedef ScoreTable =
+{
 	id:Int,
 	name:String,
 	description:String,

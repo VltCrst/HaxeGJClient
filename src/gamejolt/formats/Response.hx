@@ -3,7 +3,8 @@ package gamejolt.formats;
 /**
  * This is how GameJolt API responses are formatted like.
  */
-typedef Response = {
+typedef Response =
+{
 	// General
 	success:Bool,
 	?message:String,

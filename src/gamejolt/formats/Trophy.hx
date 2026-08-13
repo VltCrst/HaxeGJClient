@@ -10,7 +10,8 @@ package gamejolt.formats;
  * @param image_url The link of the image that represents the Trophy.
  * @param achieved Whether this Trophy was achieved or not, it can be a string if it was (with info about how much time ago it was achieved) or bool if not (false).
  */
-typedef Trophy = {
+typedef Trophy =
+{
 	id:Int,
 	title:String,
 	description:String,
