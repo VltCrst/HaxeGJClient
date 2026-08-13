@@ -1,8 +1,8 @@
 package gamejolt;
 
+import haxe.Http;
 import gamejolt.formats.*;
 import gamejolt.types.*;
-import haxe.Http;
 import openfl.events.*;
 
 using Lambda;
@@ -90,10 +90,15 @@ class GJRequest
 			{
 				lastResponse = GJRequest.formatImages(cast haxe.Json.parse(loader.data).response);
 				if (lastResponse.message != null)
+				{
 					if (onError != null)
 						onError('Response Error: ${lastResponse.message}');
-					else if (onComplete != null)
+				}
+				else
+				{
+					if (onComplete != null)
 						onComplete(lastResponse);
+				}
 
 				executing = false;
 			});
@@ -128,7 +133,10 @@ class GJRequest
 				{
 					if (onError != null)
 						onError('Response Error: ${lastResponse.message}');
-					else if (onComplete != null)
+				}
+				else
+				{
+					if (onComplete != null)
 						onComplete(lastResponse);
 				}
 				executing = false;
