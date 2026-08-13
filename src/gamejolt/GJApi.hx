@@ -6,7 +6,7 @@ package gamejolt;
  */
 class GJApi
 {
-	static var gameID:Int = 0;
+	static var gameID:String = "";
 	static var gameKey:String = "";
 	static var usingMd5:Bool = true;
 	static var userName:String = "";
