@@ -1,8 +1,8 @@
-# Haxe GameJolt Client by Mrzk(X)
+# Haxe GameJolt Client (Modified by VioletCrystal)
 
-For convenience, I created my own repository for additions/corrections/reconfigurations.
+Special for own framework.
 
-Thanks GamerPablito for this library!
+Do not use this if you don't understand what there changed.
 
 # Haxe GameJolt Client
 
