@@ -1,8 +1,8 @@
 package gamejolt;
 
-import haxe.Http;
 import gamejolt.formats.*;
 import gamejolt.types.*;
+import haxe.Http;
 import openfl.events.*;
 
 using Lambda;
@@ -316,12 +316,6 @@ class GJRequest
 			case SCORES_ADD(score, sort, extra_data, table_id):
 				command = "scores";
 				action = "add";
-				params.push({name: "score", value: score});
-				params.push({name: "sort", value: '$sort'});
-				if (extra_data != null && extra_data != "")
-					params.push({name: "extra_data", value: extra_data.urlEncode()});
-				if (table_id != null)
-					params.push({name: "table_id", value: '$table_id'});
 				if (GJApi.userToken != "")
 				{
 					params.push({name: "username", value: GJApi.userName});
@@ -329,6 +323,12 @@ class GJRequest
 				}
 				else
 					params.push({name: "guest", value: GJApi.userName});
+				params.push({name: "score", value: score.urlEncode()});
+				params.push({name: "sort", value: '$sort'});
+				if (extra_data != null && extra_data != "")
+					params.push({name: "extra_data", value: extra_data.urlEncode()});
+				if (table_id != null)
+					params.push({name: "table_id", value: '$table_id'});
 			case SCORES_GETRANK(sort, table_id):
 				command = "scores";
 				action = "get-rank";
