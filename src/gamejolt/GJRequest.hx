@@ -8,6 +8,10 @@ import openfl.events.*;
 using Lambda;
 using StringTools;
 
+#if flixel
+import flixel.util.FlxSignal;
+#end
+
 /**
  * The general GameJolt class you can be able to make calls to its API from.
  * @see For more info about how to formulate calls correctly: https://github.com/GamerPablito/HaxeGJClient
@@ -41,7 +45,11 @@ class GJRequest
 	 * @param `Response` - This is how GameJolt API responses are formatted like
 	 * @return And these will working in client (if operation completed).
 	 */
+	#if flixel
+	public var onComplete:FlxTypedSignal<Response->Void> = new FlxTypedSignal<Response->Void>();
+	#else
 	public var onComplete:Response->Void;
+	#end
 
 	/**
 	 * An event dispatcher you can set up to be called by `send()` while the current execution is progressing.
@@ -50,7 +58,11 @@ class GJRequest
 	 * @param Float - How much bytes is total.
 	 * @return And these will working when client `send()` something.
 	 */
+	#if flixel
+	public var onProgress:FlxTypedSignal<Float->Float->Void> = new FlxTypedSignal<Float->Float->Void>();
+	#else
 	public var onProgress:Float->Float->Void;
+	#end
 
 	/**
 	 * An event dispatcher you can set up to be called by `send()` when the current execution ends with an error of any kind.
@@ -58,7 +70,11 @@ class GJRequest
 	 * @param String - Error Message.
 	 * @return When client throw a error, this will working.
 	 */
+	#if flixel
+	public var onError:FlxTypedSignal<String->Void> = new FlxTypedSignal<String->Void>();
+	#else
 	public var onError:String->Void;
+	#end
 
 	public function new(Call:RequestType)
 		call = Call;
@@ -88,37 +104,73 @@ class GJRequest
 			var loader = new openfl.net.URLLoader();
 			loader.addEventListener(Event.COMPLETE, (complete) ->
 			{
-				lastResponse = GJRequest.formatImages(cast haxe.Json.parse(loader.data).response);
-				if (lastResponse.message != null)
+				try
 				{
-					if (onError != null)
-						onError('Response Error: ${lastResponse.message}');
+					lastResponse = GJRequest.formatImages(cast haxe.Json.parse(loader.data).response);
+
+					if (lastResponse.message != null)
+					{
+						#if flixel
+						onError.dispatch('Response Error: ${lastResponse.message}');
+						#else
+						if (onError != null)
+							onError('Response Error: ${lastResponse.message}');
+						#end
+					}
+					else
+					{
+						#if flixel
+						onComplete.dispatch(lastResponse);
+						#else
+						if (onComplete != null)
+							onComplete(lastResponse);
+						#end
+					}
 				}
-				else
+				catch (e)
 				{
-					if (onComplete != null)
-						onComplete(lastResponse);
+					#if flixel
+					onError.dispatch('Some problems on try format response: ${e.message}');
+					#else
+					if (onError != null)
+						onError('Some problems on try format response: ${e.message}');
+					#end
 				}
 
 				executing = false;
 			});
-			loader.addEventListener(ProgressEvent.PROGRESS, progress ->
-			{
+			loader.addEventListener(ProgressEvent.PROGRESS, progress -> {
+				#if flixel
+				onProgress.dispatch(progress.bytesLoaded, progress.bytesTotal);
+				#else
 				if (onProgress != null)
 					onProgress(progress.bytesLoaded, progress.bytesTotal);
+				#end
 			});
 			loader.addEventListener(IOErrorEvent.IO_ERROR, (ioError) ->
 			{
-				lastResponse = {success: false, message: 'IO Error: ${ioError.text}'}
+				lastResponse = {success: false, message: 'IO Error: ${ioError.text}'};
+
+				#if flixel
+				onError.dispatch(lastResponse.message);
+				#else
 				if (onError != null)
 					onError(lastResponse.message);
+				#end
+
 				executing = false;
 			});
 			loader.addEventListener(SecurityErrorEvent.SECURITY_ERROR, securityError ->
 			{
-				lastResponse = {success: false, message: 'Security Error: ${securityError.text}'}
+				lastResponse = {success: false, message: 'Security Error: ${securityError.text}'};
+
+				#if flixel
+				onError.dispatch(lastResponse.message);
+				#else
 				if (onError != null)
 					onError(lastResponse.message);
+				#end
+
 				executing = false;
 			});
 			loader.load(new openfl.net.URLRequest(url));
@@ -128,24 +180,50 @@ class GJRequest
 			var http:Http = new Http(url);
 			http.onData = function(data:String)
 			{
-				lastResponse = formatImages(cast haxe.Json.parse(data).response);
-				if (lastResponse.message != null)
+				try
 				{
-					if (onError != null)
-						onError('Response Error: ${lastResponse.message}');
+					lastResponse = formatImages(cast haxe.Json.parse(data).response);
+					if (lastResponse.message != null)
+					{
+						#if flixel
+						onError.dispatch('Response Error: ${lastResponse.message}');
+						#else
+						if (onError != null)
+							onError('Response Error: ${lastResponse.message}');
+						#end
+					}
+					else
+					{
+						#if flixel
+						onComplete.dispatch(lastResponse);
+						#else
+						if (onComplete != null)
+							onComplete(lastResponse);
+						#end
+					}
 				}
-				else
+				catch (e)
 				{
-					if (onComplete != null)
-						onComplete(lastResponse);
+					#if flixel
+					onError.dispatch('Some problems on try format response: ${e.message}');
+					#else
+					if (onError != null)
+						onError('Some problems on try format response: ${e.message}');
+					#end
 				}
 				executing = false;
 			};
 			http.onError = function(msg:String)
 			{
 				lastResponse = {success: false, message: 'Request Error: ${msg}'};
+
+				#if flixel
+				onError.dispatch(msg);
+				#else
 				if (onError != null)
 					onError(msg);
+				#end
+
 				executing = false;
 			}
 			http.request(false);
